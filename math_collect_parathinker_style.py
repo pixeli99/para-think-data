@@ -260,16 +260,19 @@ def run(args):
         for local_idx, (orig_idx, rec) in enumerate(batch_items):
             qid = rec.get(args.id_field, orig_idx)
             question = (rec.get(args.question_field) or rec.get("question") or "").strip()
-            std_answer = (rec.get(args.answer_field) if args.answer_field else None)
+            std_answer = rec.get(args.answer_field) if args.answer_field else None
 
             thinks = collated_thinks[local_idx]
 
-            if std_answer is not None and isinstance(std_answer, str) and std_answer.strip():
+            if std_answer is None or (isinstance(std_answer, str) and not std_answer.strip()):
+                raise ValueError(
+                    f"Missing or empty answer for question id={qid}. "
+                    f"Ensure field '{args.answer_field}' is present in the input data."
+                )
+            if isinstance(std_answer, str):
                 summary_answer = std_answer.strip()
-            elif std_answer is not None and not isinstance(std_answer, str):
-                summary_answer = str(std_answer)
             else:
-                assert False
+                summary_answer = str(std_answer)
 
             packed_text = pack_parathinker_style(thinks, summary_answer)
 
@@ -301,7 +304,11 @@ def parse_args() -> argparse.Namespace:
     # Fields
     p.add_argument("--id_field", default="id")
     p.add_argument("--question_field", default="question")
-    p.add_argument("--answer_field", default=None, help="Optional field name for standard answer.")
+    p.add_argument(
+        "--answer_field",
+        default="answer",
+        help="Field name for the standard answer (default: 'answer').",
+    )
 
     # Model (vLLM only)
     p.add_argument("--model", default="Qwen/Qwen3-VL-32B-Thinking")
